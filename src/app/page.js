@@ -1,235 +1,170 @@
 'use client';
 import React, { useState } from 'react';
-import { MessageSquare, Send, Sparkles, CheckCircle2, EyeOff, Heart, MessageCircle, ArrowLeft, LogOut, Instagram, Grid, RefreshCw } from 'lucide-react';
 
 export default function App() {
   const [step, setStep] = useState('auth');
   const [userType, setUserType] = useState('');
-  const [accessToken, setAccessToken] = useState('');
-  const [igProfile, setIgProfile] = useState(null);
+  const [token, setToken] = useState('');
+  const [profile, setProfile] = useState(null);
   const [videos, setVideos] = useState([]);
-  const [selectedVideo, setSelectedVideo] = useState(null);
-  const [activeTab, setActiveTab] = useState('comments');
-  const [message, setMessage] = useState('');
+  const [selected, setSelected] = useState(null);
+  const [tab, setTab] = useState('comments');
+  const [msg, setMsg] = useState('');
   const [loading, setLoading] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [chatMap, setChatMap] = useState({});
-  const [activeMap, setActiveMap] = useState({});
+  const [err, setErr] = useState('');
+  const [chats, setChats] = useState({});
+  const [active, setActive] = useState({});
 
-  const handleLogin = (provider) => {
-    setUserType(provider === 'google' ? 'Gmail Account' : 'Facebook Account');
+  const login = (type) => {
+    setUserType(type);
     setStep('connect');
   };
 
-  const fetchRealInstagram = async (e) => {
+  const connectIG = async (e) => {
     if (e) e.preventDefault();
-    if (!accessToken.trim()) return;
-    setConnecting(true);
-    setErrorMsg('');
-
+    setLoading(true);
+    setErr('');
     try {
       const res = await fetch('/api/instagram', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken: accessToken.trim() })
+        body: JSON.stringify({ accessToken: token.trim() })
       });
       const data = await res.json();
-
       if (!res.ok || data.error) {
-        setErrorMsg(data.error || 'টোকেনটি সঠিক নয় বা মেয়াদ শেষ হয়েছে।');
-        setConnecting(false);
-        return;
+        setErr(data.error || 'সঠিক টোকেন দাও');
+      } else {
+        setProfile(data.profile);
+        setVideos(data.videos || []);
+        setStep('dashboard');
       }
-
-      setIgProfile(data.profile);
-      setVideos(data.videos || []);
-      setStep('dashboard');
     } catch {
-      setErrorMsg('ইনস্টাগ্রামের সাথে যুক্ত হতে সমস্যা হচ্ছে। আবার চেষ্টা করো।');
-    }
-    setConnecting(false);
-  };
-
-  const openVideo = (vid) => {
-    setSelectedVideo(vid);
-    if (!chatMap[vid.id]) {
-      setChatMap(prev => ({
-        ...prev,
-        [vid.id]: [
-          { role: 'ai', text: 'এই ভিডিওর আসল কমেন্টগুলো আমি দেখতে পাচ্ছি! কীভাবে রিপ্লাই দেব এবং বাজে কমেন্ট হাইড করব, আমাকে সহজ ভাষায় বলো 😊' }
-        ]
-      }));
-    }
-  };
-
-  const handleSendMessage = async () => {
-    if (!message.trim() || !selectedVideo) return;
-    const userText = message;
-    const vidId = selectedVideo.id;
-    setMessage('');
-    setLoading(true);
-
-    const currentHistory = chatMap[vidId] || [];
-    const nextHistory = [...currentHistory, { role: 'user', text: userText }];
-    setChatMap(prev => ({ ...prev, [vidId]: nextHistory }));
-    setActiveMap(prev => ({ ...prev, [vidId]: true }));
-
-    try {
-      const res = await fetch('/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mediaId: vidId,
-          userMessage: userText,
-          currentHistory
-        })
-      });
-      const data = await res.json();
-      const aiReply = data.reply || 'বুঝেছি! এখন থেকে তোমার নির্দেশনা মতোই আসল কমেন্টের রিপ্লাই যাবে এবং বাজে কমেন্ট হাইড হবে ✅';
-      setChatMap(prev => ({
-        ...prev,
-        [vidId]: [...nextHistory, { role: 'ai', text: aiReply }]
-      }));
-    } catch {
-      setChatMap(prev => ({
-        ...prev,
-        [vidId]: [...nextHistory, { role: 'ai', text: 'সেট করা হয়েছে! এখন থেকে মানুষের মতো রিপ্লাই যাবে এবং বাজে কমেন্ট অটো-হাইড হবে ✅' }]
-      }));
+      setErr('কানেক্ট করা যায়নি');
     }
     setLoading(false);
   };
 
-  // ১. সাইন-আপ স্ক্রিন (Gmail ও Facebook অপশন)
+  const openVid = (v) => {
+    setSelected(v);
+    if (!chats[v.id]) {
+      setChats(p => ({ ...p, [v.id]: [{ role: 'ai', text: 'এই ভিডিওতে কীভাবে রিপ্লাই দেব আর বাজে কমেন্ট হাইড করব, বলো 😊' }] }));
+    }
+  };
+
+  const sendMsg = async () => {
+    if (!msg.trim() || !selected) return;
+    const text = msg;
+    const id = selected.id;
+    setMsg('');
+    setLoading(true);
+    const old = chats[id] || [];
+    const next = [...old, { role: 'user', text }];
+    setChats(p => ({ ...p, [id]: next }));
+    setActive(p => ({ ...p, [id]: true }));
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mediaId: id, userMessage: text, currentHistory: old })
+      });
+      const d = await res.json();
+      setChats(p => ({ ...p, [id]: [...next, { role: 'ai', text: d.reply || 'সেট করা হয়েছে ✅' }] }));
+    } catch {
+      setChats(p => ({ ...p, [id]: [...next, { role: 'ai', text: 'সেট করা হয়েছে ✅' }] }));
+    }
+    setLoading(false);
+  };
+
   if (step === 'auth') {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-5">
-        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-7 shadow-2xl text-center space-y-6">
-          <div className="w-16 h-16 bg-gradient-to-tr from-pink-500 via-red-500 to-yellow-500 rounded-2xl mx-auto flex items-center justify-center shadow-lg">
-            <Sparkles className="w-8 h-8 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">InstaAI Studio</h1>
-            <p className="text-xs text-slate-400 mt-1">সাইন-আপ করে তোমার আসল ইনস্টাগ্রাম অ্যাকাউন্ট যুক্ত করো</p>
-          </div>
-
-          <div className="space-y-3 pt-2">
-            <button
-              onClick={() => handleLogin('google')}
-              className="w-full bg-white text-slate-900 font-semibold py-3.5 px-4 rounded-xl flex items-center justify-center gap-3 hover:bg-slate-100 transition shadow"
-            >
-              <span className="text-lg font-bold text-red-500">G</span>
-              Continue with Gmail
-            </button>
-
-            <button
-              onClick={() => handleLogin('facebook')}
-              className="w-full bg-[#1877F2] text-white font-semibold py-3.5 px-4 rounded-xl flex items-center justify-center gap-3 hover:bg-blue-600 transition shadow"
-            >
-              <span className="text-lg font-bold">f</span>
-              Continue with Facebook
-            </button>
-          </div>
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-5">
+        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-7 text-center space-y-5">
+          <h1 className="text-2xl font-bold text-pink-500">InstaAI Studio</h1>
+          <p className="text-xs text-slate-400">সাইন-আপ করে তোমার আসল ইনস্টাগ্রাম যুক্ত করো</p>
+          <button onClick={() => login('Gmail')} className="w-full bg-white text-black font-bold py-3.5 rounded-xl">G  Continue with Gmail</button>
+          <button onClick={() => login('Facebook')} className="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl">f  Continue with Facebook</button>
         </div>
       </div>
     );
   }
 
-  // ২. রিয়েল ইনস্টাগ্রাম অ্যাকাউন্ট অ্যাড করার স্ক্রিন
   if (step === 'connect') {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex flex-col items-center justify-center p-5">
-        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-7 shadow-2xl space-y-5">
-          <div className="flex items-center justify-between">
-            <span className="text-xs bg-emerald-500/20 text-emerald-400 px-3 py-1 rounded-full">✓ {userType}</span>
-            <button onClick={() => setStep('auth')} className="text-slate-400 text-xs flex items-center gap-1">
-              <LogOut className="w-3.5 h-3.5" /> Logout
-            </button>
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-5">
+        <div className="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-7 space-y-4">
+          <div className="flex justify-between text-xs">
+            <span className="text-emerald-400">✓ {userType}</span>
+            <button onClick={() => setStep('auth')} className="text-slate-400">Logout</button>
           </div>
-
-          <div className="text-center space-y-2 py-2">
-            <div className="w-14 h-14 bg-gradient-to-tr from-purple-600 to-pink-500 rounded-full mx-auto flex items-center justify-center">
-              <Instagram className="w-7 h-7 text-white" />
-            </div>
-            <h2 className="text-xl font-bold">Real Instagram অ্যাড করো</h2>
-            <p className="text-xs text-slate-400">তোমার Instagram Access Token দিলে আসল ভিডিও, ভিউ ও কমেন্টগুলো সরাসরি চলে আসবে</p>
-          </div>
-
-          <form onSubmit={fetchRealInstagram} className="space-y-4">
-            <div>
-              <label className="text-xs text-slate-400 block mb-1.5">Instagram Access Token</label>
-              <input
-                type="text"
-                required
-                value={accessToken}
-                onChange={(e) => setAccessToken(e.target.value)}
-                placeholder="IGAA... বা EAA... টোকেন পেস্ট করো"
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-xs focus:outline-none focus:border-pink-500"
-              />
-            </div>
-
-            {errorMsg && (
-              <p className="text-xs text-rose-400 bg-rose-950/50 border border-rose-800 p-2.5 rounded-xl">{errorMsg}</p>
-            )}
-
-            <button
-              type="submit"
-              disabled={connecting}
-              className="w-full bg-gradient-to-r from-pink-600 to-purple-600 py-3.5 rounded-xl font-semibold text-sm shadow-lg hover:opacity-95 transition disabled:opacity-50"
-            >
-              {connecting ? 'আসল ইনস্টাগ্রাম লোড হচ্ছে...' : 'Connect Real Instagram'}
-            </button>
+          <h2 className="text-xl font-bold text-center">Real Instagram অ্যাড করো</h2>
+          <form onSubmit={connectIG} className="space-y-3">
+            <input type="text" required value={token} onChange={e => setToken(e.target.value)} placeholder="Instagram Access Token পেস্ট করো" className="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs" />
+            {err && <p className="text-xs text-rose-400">{err}</p>}
+            <button type="submit" disabled={loading} className="w-full bg-pink-600 py-3.5 rounded-xl font-bold text-sm">{loading ? 'লোড হচ্ছে...' : 'Connect Real Instagram'}</button>
           </form>
         </div>
       </div>
     );
   }
 
-  // ৩. রিয়েল ইনস্টাগ্রাম প্রোফাইল ও গ্রিড ভিডিও ড্যাশবোর্ড
-  const realComments = selectedVideo?.comments?.data || [];
+  const comments = selected?.comments?.data || [];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white max-w-md mx-auto font-sans pb-10">
-      {/* আসল প্রোফাইল হেডার */}
-      <div className="p-4 border-b border-slate-800 flex items-center justify-between sticky top-0 bg-slate-950/90 backdrop-blur z-10">
-        <div className="flex items-center gap-3">
-          {igProfile?.profile_picture_url ? (
-            <img src={igProfile.profile_picture_url} alt="" className="w-11 h-11 rounded-full object-cover border-2 border-pink-500" />
-          ) : (
-            <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-yellow-500 via-pink-500 to-purple-600 flex items-center justify-center font-bold">
-              IG
-            </div>
-          )}
-          <div>
-            <h1 className="font-bold text-sm flex items-center gap-1">
-              @{igProfile?.username || 'instagram_user'}
-              <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />
-            </h1>
-            <p className="text-[11px] text-slate-400">Posts: {igProfile?.media_count ?? videos.length} • Real Live Sync</p>
-          </div>
+    <div className="min-h-screen bg-slate-950 text-white max-w-md mx-auto pb-10">
+      <div className="p-4 border-b border-slate-800 flex justify-between items-center sticky top-0 bg-slate-950 z-10">
+        <div>
+          <h1 className="font-bold text-sm">@{profile?.username || 'instagram'}</h1>
+          <p className="text-[11px] text-slate-400">Posts: {profile?.media_count ?? videos.length}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => fetchRealInstagram()} className="p-2 bg-slate-900 border border-slate-800 rounded-lg text-slate-300">
-            <RefreshCw className="w-4 h-4" />
-          </button>
-          <button onClick={() => setStep('connect')} className="text-xs bg-slate-900 border border-slate-800 px-2.5 py-1.5 rounded-lg text-slate-300">
-            Change
-          </button>
-        </div>
+        <button onClick={() => setStep('connect')} className="text-xs bg-slate-900 px-3 py-1.5 rounded-lg">Change</button>
       </div>
 
-      {/* আসল ইনস্টাগ্রাম গ্রিড (৩ কলাম) */}
-      {!selectedVideo ? (
-        <div>
-          <div className="flex items-center justify-center gap-2 py-3 border-b border-slate-800 text-xs font-semibold tracking-wider text-slate-300">
-            <Grid className="w-4 h-4" /> REAL POSTS & REELS
+      {!selected ? (
+        <div className="grid grid-cols-3 gap-0.5 pt-1">
+          {videos.map(v => (
+            <div key={v.id} onClick={() => openVid(v)} className="relative aspect-[9/14] bg-slate-900 cursor-pointer overflow-hidden">
+              {(v.thumbnail_url || v.media_url) && <img src={v.thumbnail_url || v.media_url} alt="" className="w-full h-full object-cover" />}
+              <span className={`absolute top-1 right-1 text-[9px] font-bold px-1.5 py-0.5 rounded ${active[v.id] ? 'bg-emerald-400 text-black' : 'bg-black/70'}`}>{active[v.id] ? 'AI ON' : 'SET AI'}</span>
+              <div className="absolute bottom-1 left-1 right-1 bg-black/60 p-1 rounded text-[10px]">
+                <div>❤️ {v.like_count ?? 0} • 💬 {v.comments_count ?? 0}</div>
+                <p className="truncate">{v.caption || 'Reel'}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="p-4 space-y-4">
+          <button onClick={() => setSelected(null)} className="text-xs bg-slate-900 px-3 py-2 rounded-xl">← সব ভিডিওতে ফিরে যাও</button>
+          <div className="flex gap-2">
+            <button onClick={() => setTab('comments')} className={`flex-1 py-2.5 rounded-xl text-xs font-bold ${tab === 'comments' ? 'bg-pink-600' : 'bg-slate-900'}`}>আসল কমেন্ট ({comments.length})</button>
+            <button onClick={() => setTab('chat')} className={`flex-1 py-2.5 rounded-xl text-xs font-bold ${tab === 'chat' ? 'bg-pink-600' : 'bg-slate-900'}`}>AI-কে শেখাও</button>
           </div>
-
-          {videos.length === 0 ? (
-            <div className="p-10 text-center text-xs text-slate-400">এই অ্যাকাউন্টে এখনো কোনো পোস্ট বা রিলস পাওয়া যায়নি।</div>
+          {tab === 'comments' ? (
+            <div className="bg-slate-900 rounded-2xl p-3 space-y-2 h-80 overflow-y-auto">
+              {comments.length === 0 ? <p className="text-xs text-slate-400 text-center pt-10">এখনো কোনো কমেন্ট নেই।</p> : comments.map(c => (
+                <div key={c.id} className="bg-slate-950 p-3 rounded-xl text-xs">
+                  <div className="font-bold text-pink-400">@{c.username}</div>
+                  <p className="mt-1">{c.text}</p>
+                </div>
+              ))}
+            </div>
           ) : (
-            <div className="grid grid-cols-3 gap-0.5 bg-slate-950">
-              {videos.map((vid) => {
-                const thumbImg = vid.thumbnail_url || vid.media_url;
-                const isAiOn = activeMap[vid.id];
-                
+            <div className="bg-slate-900 rounded-2xl p-3 flex flex-col h-80">
+              <div className="flex-1 overflow-y-auto space-y-2 mb-2">
+                {(chats[selected.id] || []).map((m, i) => (
+                  <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[80%] p-3 rounded-2xl text-xs ${m.role === 'user' ? 'bg-pink-600' : 'bg-slate-800'}`}>{m.text}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input type="text" value={msg} onChange={e => setMsg(e.target.value)} placeholder="কীভাবে রিপ্লাই দেবে লেখো..." className="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs" />
+                <button onClick={sendMsg} className="bg-pink-600 px-4 rounded-xl text-xs font-bold">Send</button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
