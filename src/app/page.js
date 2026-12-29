@@ -4,9 +4,10 @@ import { createClient } from '@supabase/supabase-js';
 import Dashboard from '../../Dashboard';
 
 const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://vhrcnhpekcathfqntrhh.supabase.co',
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-key'
 );
+
 
 export default function App() {
   const [step, setStep] = useState('auth');
