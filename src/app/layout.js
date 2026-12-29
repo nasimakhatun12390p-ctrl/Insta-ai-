@@ -1,7 +1,7 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'InstaAI Auto-Reply Dashboard',
+  title: 'Kajim AI - Instagram Auto Reply',
   description: 'AI Instagram Comment Auto-Reply & Moderation',
 };
 
